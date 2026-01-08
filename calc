@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>حاسبة نسبة الدرجات</title>
+  <style>
+    body { font-family: "Cairo", sans-serif; background:#f7f7fb; margin:0; padding:20px; }
+    h1 { text-align:center; }
+    .card { background:#fff; padding:20px; border-radius:10px; max-width:900px; margin:auto; box-shadow:0 2px 8px rgba(0,0,0,0.1); }
+    .controls { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+    select, .btn { padding:10px 12px; border:none; border-radius:6px; cursor:pointer; }
+    .btn-primary { background:#2563eb; color:#fff; }
+    table { width:100%; border-collapse:collapse; margin-top:20px; }
+    th, td { border:1px solid #ddd; padding:8px; text-align:center; }
+    th { background:#2563eb; color:#fff; }
+    .hint { font-size:12px; color:#6b7280; }
+    .error { color:#b91c1c; font-size:12px; display:none; }
+    .total { font-weight:bold; }
+    .social { text-align:center; margin-top:20px; }
+    .social a { display:block; margin:8px 0; text-decoration:none; font-size:18px; color:#2563eb; }
+    .footer { text-align:center; margin-top:30px; font-size:14px; color:#374151; font-weight:bold; }
+  </style>
+</head>
+<body>
+  <h1>حاسبة نسبة الدرجات</h1>
+  <div class="card">
+    <div class="controls">
+      <label for="grade">اختر الصف:</label>
+      <select id="grade">
+        <option value="grade9">الصف التاسع</option>
+        <option value="grade12_science">الصف الثالث ثانوي - القسم العلمي</option>
+      </select>
+      <button class="btn btn-primary" id="showBtn">إظهار الجدول</button>
+    </div>
+
+    <div id="grades" style="display:none;">
+      <table id="gradesTable">
+        <thead>
+          <tr>
+            <th>المادة</th>
+            <th>أعمال</th>
+            <th>امتحان الفترة</th>
+            <th>المجموع</th>
+          </tr>
+        </thead>
+        <tbody id="gradesBody"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3" class="total">المجموع الكلي</td>
+            <td id="grand_total" class="total"></td>
+          </tr>
+        </tfoot>
+      </table>
+      <div style="margin-top:15px; text-align:center;">
+        <button class="btn btn-primary" id="calcBtn">احسب النسبة</button>
+      </div>
+      <h2 id="result" style="text-align:center;"></h2>
+    </div>
+  </div>
+
+  <div class="social">
+  <a href="https://www.facebook.com/profile.php?id=61579864260804" target="_blank">🌐 صفحة م. صدام الحسنوني على فيس بوك</a>
+  <a href="https://t.me/Saddam_Alhasnoneey" target="_blank">📢 قناة م. صدام الحسنوني على التلجرام لشرح الإحصاء والرياضيات</a>
+</div>
+
+  <div class="footer">
+  </div>
+
+<script>
+/* تكوين المواد والدرجات العظمى */
+const CONFIG = {
+  grade9: [
+    { key:'isl',  name:'التربية الإسلامية',   maxWork: 6,  maxExam: 6 },
+    { key:'arab', name:'اللغة العربية',        maxWork: 12, maxExam: 12 },
+    { key:'write',name:'الكتابة',              maxWork: 6,  maxExam: 6 },
+    { key:'eng',  name:'اللغة الإنجليزية',     maxWork: 12, maxExam: 12 },
+    { key:'comp', name:'الحاسوب',              maxWork: 6,  maxExam: 6 },
+    { key:'math', name:'الرياضيات',            maxWork: 15, maxExam: 15 },
+    { key:'sci',  name:'العلوم',               maxWork: 15, maxExam: 15 },
+    { key:'hist', name:'التاريخ',              maxWork: 6,  maxExam: 6 },
+    { key:'geo',  name:'الجغرافيا',            maxWork: 6,  maxExam: 6 },
+  ],
+  grade12_science: [
+    { key:'isl',  name:'التربية الإسلامية',   maxWork: 6,   maxExam: 6 },
+    { key:'arab', name:'اللغة العربية',        maxWork: 12,  maxExam: 12 },
+    { key:'eng',  name:'اللغة الإنجليزية',     maxWork: 12,  maxExam: 12 },
+    { key:'it',   name:'تقنية المعلومات',      maxWork: 6,   maxExam: 6 },
+    { key:'math', name:'الرياضيات',            maxWork: 15,  maxExam: 15 },
+    { key:'stat', name:'الإحصاء',              maxWork: 6,   maxExam: 6 },
+    { key:'mech', name:'الميكانيكا',           maxWork: 6,   maxExam: 6 },
+    { key:'ephy', name:'الفيزياء الكهربائية',  maxWork: 9,   maxExam: 9 },
+    { key:'chem', name:'الكيمياء',             maxWork: 12,  maxExam: 12 },
+    { key:'bio',  name:'الأحياء',              maxWork: 12,  maxExam: 12 },
+  ]
+};
+
+/* عناصر DOM */
+const gradeSelect = document.getElementById('grade');
+const showBtn = document.getElementById('showBtn');
+const gradesDiv = document.getElementById('grades');
+const gradesBody = document.getElementById('gradesBody');
+const calcBtn = document.getElementById('calcBtn');
+const resultEl = document.getElementById('result');
+const grandTotalEl = document.getElementById('grand_total');
+
+/* إظهار الجدول بحسب الصف المختار */
+showBtn.addEventListener('click', () => {
+  const selected = gradeSelect.value;
+  buildTable(CONFIG[selected]);
+  gradesDiv.style.display = 'block';
+  resultEl.textContent = '';
+  grandTotalEl.textContent = '';
+});
+
+/* بناء الصفوف ديناميكياً */
+function buildTable(subjects) {
+  gradesBody.innerHTML = '';
+  subjects.forEach(sub => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${sub.name}</td>
+      <td>
+        <div style="display:flex; gap:6px; align-items:center; justify-content:center;">
+          <span class="hint">الدرجة من ${formatMax(sub.maxWork)}</span>
+          <input type="number" id="${sub.key}_work" min="0" step="0.5" placeholder="أدخل الدرجة"
+                 oninput="validateInput(this, ${sub.maxWork})">
+        </div>
+        <div id="${sub.key}_work_err" class="error">تم ضبط الدرجة إلى الحد الأقصى (${formatMax(sub.maxWork)}).</div>
+      </td>
+      <td>
+        <div style="display:flex; gap:6px; align-items:center; justify-content:center;">
+          <span class="hint">الدرجة من ${formatMax(sub.maxExam)}</span>
+          <input type="number" id="${sub.key}_exam" min="0" step="0.5" placeholder="أدخل الدرجة"
+                 oninput="validateInput(this, ${sub.maxExam})">
+        </div>
+        <div id="${sub.key}_exam_err" class="error">تم ضبط الدرجة إلى الحد الأقصى (${formatMax(sub.maxExam)}).</div>
+      </td>
+      <td id="${sub.key}_total"></td>
+    `;
+    gradesBody.appendChild(tr);
+  });
+}
+
+/* تنسيق القيم العظمى */
+function formatMax(v) {
+  return (Math.round(v * 100) / 100).toString();
+}
+
+/* التحقق ومنع التجاوز */
+function validateInput(inputEl, maxValue) {
+  let val = parseFloat(inputEl.value);
+  if (isNaN(val) || val < 0) { inputEl.value = ''; return; }
+  if (val > maxValue) {
+    inputEl.value = maxValue;
+    const errId = inputEl.id.replace('_work','_work_err').replace('_exam','_exam_err');
+    const errEl = document.getElementById(errId);
+    if (errEl) {
+      errEl.style.display = 'block';
+      setTimeout(() => { errEl.style.display = 'none'; }, 2000);
+    }
+  }
+  updateTotal(inputEl.id.split('_')[0]);
+}
+
+/* تحديث مجموع المادة */
+function updateTotal(key) {
+  const workInput = document.getElementById(key + '_work');
+  const examInput = document.getElementById(key + '_exam');
+  const totalCell = document.getElementById(key + '_total');
+  const workVal = parseFloat(workInput.value) || 0;
+  const examVal = parseFloat(examInput.value) || 0;
+  totalCell.textContent = (workVal + examVal).toFixed(1);
+}
+
+/* حساب النسبة الكلية */
+calcBtn.addEventListener('click', () => {
+  const selected = gradeSelect.value;
+  const subjects = CONFIG[selected];
+  let totalObtained = 0;
+  let totalMax = 0;
+  let incomplete = false;
+
+  subjects.forEach(sub => {
+    const workVal = parseFloat(document.getElementById(sub.key + '_work').value);
+    const examVal = parseFloat(document.getElementById(sub.key + '_exam').value);
+    if (isNaN(workVal) || isNaN(examVal)) {
+      incomplete = true;
+    } else {
+      totalObtained += workVal + examVal;
+      totalMax += sub.maxWork + sub.maxExam;
+    }
+  });
+
+  if (incomplete) {
+    resultEl.textContent = 'يرجى إدخال جميع الدرجات قبل الحساب.';
+    resultEl.style.color = '#b91c1c';
+    grandTotalEl.textContent = '';
+    return;
+  }
+
+  const percentage = (totalObtained / totalMax) * 100;
+  grandTotalEl.textContent = totalObtained.toFixed(1) + ' / ' + totalMax;
+  resultEl.textContent = 'النسبة المئوية: ' + percentage.toFixed(2) + '%';
+  resultEl.style.color = '#2563eb';
+});
+</script>
+</body>
+</html>
